@@ -4,6 +4,7 @@ const REPO = "GRatierODU/workshop-ledger";
 const WORKFLOW = "update.yml";
 const ORIGINS = ["https://gratierodu.github.io", "http://localhost:8766"];
 const COOLDOWN_MS = 90 * 1000; // ignore presses while a run just started or is still going
+const STALE_MS = 10 * 60 * 1000; // an unfinished run older than this is treated as stuck
 
 async function gh(path, init = {}) {
   return fetch(`https://api.github.com/repos/${REPO}${path}`, {
@@ -32,9 +33,12 @@ export default async function handler(req, res) {
     const runs = await gh(`/actions/workflows/${WORKFLOW}/runs?per_page=3`);
     if (runs.ok) {
       const { workflow_runs = [] } = await runs.json();
-      const busy = workflow_runs.find(
-        (r) => r.status !== "completed" || Date.now() - Date.parse(r.created_at) < COOLDOWN_MS
-      );
+      // A run counts as busy only while recent: a full update takes under a minute, and
+      // GitHub can leave a ghost run "queued" forever, which once blocked updates for a day.
+      const busy = workflow_runs.find((r) => {
+        const age = Date.now() - Date.parse(r.created_at);
+        return age < COOLDOWN_MS || (r.status !== "completed" && age < STALE_MS);
+      });
       if (busy) return res.status(200).json({ status: "running", since: busy.created_at });
     }
     const go = await gh(`/actions/workflows/${WORKFLOW}/dispatches`, {
