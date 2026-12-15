@@ -231,12 +231,14 @@ function render(){
  if(!data)return;head();
  const mods=data.mods.map(m=>({...m,rate:m.visitors?m.subs/m.visitors:0,positive:m.up+m.down>0?m.up/(m.up+m.down):null}));
  mods.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];return (typeof x==='string'?x.localeCompare(y):(x??-1)-(y??-1))*sortDir});
- const max=Math.max(...mods.map(m=>m.subs),1);
+ // Bars fill toward the next subscriber milestone that milestones.py alerts on (same list as SUBS there).
+ const MS=[100,250,500,750,1000,1500,2000,2500,3000,4000,5000,7500,10000,15000,20000,25000,30000,40000,50000,75000,100000,150000,200000,250000,500000,1000000];
+ const goal=s=>{const next=MS.find(v=>v>s)??s,prev=[...MS].reverse().find(v=>v<=s)??0;return{next,pct:next>prev?(s-prev)/(next-prev)*100:100}};
  const vis=m=>m.visibility!=='Public'?`<span class="pill warn">${m.visibility}</span>`:'';
  document.getElementById('rows').innerHTML=mods.map(m=>`<tr>
   <td><div class="mod"><img src="${esc(m.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer"><div><a href="${link(m.id)}" target="_blank" rel="noopener">${esc(m.title)}</a>${vis(m)}</div></div></td>
   <td>${stars(m)}</td>
-  <td class="num"><div class="subs"><div class="bar"><i style="width:${m.subs/max*100}%"></i></div>${fmt(m.subs)}</div>${dlt(m.d1&&m.d1.subs)}</td>
+  <td class="num"><div class="subs"><div class="bar" title="Next milestone: ${fmt(goal(m.subs).next)}"><i style="width:${goal(m.subs).pct}%"></i></div>${fmt(m.subs)}</div>${dlt(m.d1&&m.d1.subs)}<span class="ago">next ${fmt(goal(m.subs).next)}</span></td>
   <td class="num">${fmt(m.lifetime_subs)}</td>
   <td class="num">${fmt(m.favorites)}${dlt(m.d1&&m.d1.favorites)}</td>
   <td class="num">${fmt(m.visitors)}</td>
@@ -248,9 +250,9 @@ function render(){
   <div class="top"><img src="${esc(m.preview)}" alt="" loading="lazy" referrerpolicy="no-referrer">
    <div style="min-width:0"><a class="t" href="${link(m.id)}" target="_blank" rel="noopener">${esc(m.title)}</a>${vis(m)}
     <div class="rate">${stars(m)}</div></div></div>
-  <div class="subbar"><i style="width:${m.subs/max*100}%"></i></div>
+  <div class="subbar" title="Next milestone: ${fmt(goal(m.subs).next)}"><i style="width:${goal(m.subs).pct}%"></i></div>
   <div class="stats">
-   ${st('Subscribers',fmt(m.subs),dlt(m.d1&&m.d1.subs))}
+   ${st('Subscribers',fmt(m.subs),dlt(m.d1&&m.d1.subs)+`<span class="ago">next ${fmt(goal(m.subs).next)}</span>`)}
    ${st('Favorites',fmt(m.favorites),dlt(m.d1&&m.d1.favorites))}
    ${st('Positive',pos(m),m.up!=null?`<span class="ago">${fmt(m.up)} up · ${fmt(m.down)} down</span>`:'')}
    ${st('Visitors',fmt(m.visitors))}
